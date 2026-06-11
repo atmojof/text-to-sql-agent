@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QueryInsight AI - Conversational Data Analyst Console</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js and Marked.js CDNs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Custom Stylesheet -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar: Database Schema & Metadata -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <i class="fa-solid fa-brain-circuit glow-icon"></i>
+                    <span>QueryInsight <span class="highlight">AI</span></span>
+                </div>
+                <div class="db-status">
+                    <span class="status-indicator online"></span>
+                    <span class="status-text">saas_data.db</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="section-title">
+                    <i class="fa-solid fa-database"></i> Database Schema
+                </div>
+                
+                <div id="schema-catalog" class="schema-catalog">
+                    <!-- Dynamic tables and column data loaded here -->
+                    <div class="loading-spinner">
+                        <i class="fa-solid fa-circle-notch fa-spin"></i> Loading metadata...
+                    </div>
+                </div>
+
+                <div class="erd-section">
+                    <div class="section-title">
+                        <i class="fa-solid fa-diagram-project"></i> ERD Reference
+                    </div>
+                    <div class="erd-card">
+                        <div class="erd-node">
+                            <span class="node-name">customers</span>
+                            <span class="node-key">PK: id</span>
+                        </div>
+                        <div class="erd-link"><i class="fa-solid fa-arrow-down"></i> customer_id</div>
+                        <div class="erd-node">
+                            <span class="node-name">subscriptions</span>
+                            <span class="node-key">PK: id | FK: customer_id</span>
+                        </div>
+                        <div class="erd-link"><i class="fa-solid fa-arrow-down"></i> subscription_id</div>
+                        <div class="erd-node">
+                            <span class="node-name">transactions</span>
+                            <span class="node-key">PK: id | FK: subscription_id</span>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <span class="version">v1.0.0 (Local Engine)</span>
+                <span class="engine">SQLite + Regex NLP</span>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="main-content">
+            <!-- Header bar -->
+            <header class="app-header">
+                <div class="header-title">
+                    <h1>SaaS Data Analyst Workspace</h1>
+                    <p class="subtitle">Query billing data, subscriptions, and transactions in plain English</p>
+                </div>
+                <div class="header-actions">
+                    <button id="reset-db-btn" class="btn btn-secondary" title="Re-initialize seed data">
+                        <i class="fa-solid fa-rotate-left"></i> Reset DB
+                    </button>
+                </div>
+            </header>
+
+            <!-- Suggestion Engine -->
+            <section class="suggestions-container">
+                <div class="section-label">Suggested Queries:</div>
+                <div class="suggestion-pills">
+                    <button class="suggestion-pill" data-query="What is our total revenue?">
+                        <i class="fa-solid fa-sack-dollar"></i> Total Revenue
+                    </button>
+                    <button class="suggestion-pill" data-query="Show total revenue per country">
+                        <i class="fa-solid fa-globe"></i> Revenue by Country
+                    </button>
+                    <button class="suggestion-pill" data-query="Show revenue by plan">
+                        <i class="fa-solid fa-layer-group"></i> Revenue by Plan
+                    </button>
+                    <button class="suggestion-pill" data-query="List active subscriptions">
+                        <i class="fa-solid fa-circle-check"></i> Active Subscriptions
+                    </button>
+                    <button class="suggestion-pill" data-query="List failed transactions">
+                        <i class="fa-solid fa-circle-exclamation"></i> Failed Transactions
+                    </button>
+                    <button class="suggestion-pill" data-query="Show monthly revenue trend">
+                        <i class="fa-solid fa-chart-line"></i> Monthly Trend
+                    </button>
+                    <button class="suggestion-pill" data-query="What is the average transaction amount?">
+                        <i class="fa-solid fa-calculator"></i> Avg Ticket Size
+                    </button>
+                    <button class="suggestion-pill" data-query="How many customers do we have?">
+                        <i class="fa-solid fa-users"></i> Total Subscribers
+                    </button>
+                </div>
+            </section>
+
+            <!-- Search Console -->
+            <section class="search-section">
+                <form id="query-form" class="query-form">
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-terminal prompt-icon"></i>
+                        <input type="text" id="query-input" placeholder="Ask a question about the database (e.g. 'Show revenue per country')..." required autocomplete="off">
+                        <button type="button" id="clear-input" class="clear-btn" style="display: none;">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-glow">
+                        <span>Run Query</span> <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </form>
+            </section>
+
+            <!-- Thought Terminal Console (Agent's Internal Reasoning) -->
+            <section class="terminal-section" id="terminal-section" style="display: none;">
+                <div class="terminal-header">
+                    <div class="terminal-buttons">
+                        <span class="t-btn red"></span>
+                        <span class="t-btn yellow"></span>
+                        <span class="t-btn green"></span>
+                    </div>
+                    <span class="terminal-title"><i class="fa-solid fa-microchip"></i> Agent Reasoning Log</span>
+                    <button class="terminal-toggle" id="terminal-toggle-btn"><i class="fa-solid fa-chevron-up"></i></button>
+                </div>
+                <div class="terminal-body" id="terminal-body">
+                    <!-- Agent thought steps appended dynamically -->
+                </div>
+            </section>
+
+            <!-- Error Banner -->
+            <div id="error-banner" class="error-banner" style="display: none;">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <div class="error-message"></div>
+            </div>
+
+            <!-- Workspace Results Layout -->
+            <div id="results-workspace" class="results-workspace" style="display: none;">
+                <!-- SQL View & Chart Panel -->
+                <div class="workspace-left">
+                    <!-- SQL Code Output -->
+                    <div class="card sql-card">
+                        <div class="card-header">
+                            <span class="card-title"><i class="fa-solid fa-code"></i> Generated SQL Query</span>
+                            <button id="copy-sql-btn" class="btn-copy" title="Copy SQL">
+                                <i class="fa-regular fa-copy"></i> Copy
+                            </button>
+                        </div>
+                        <div class="card-body">
+                            <pre><code id="sql-code" class="language-sql"></code></pre>
+                        </div>
+                    </div>
+
+                    <!-- Visualization Output -->
+                    <div class="card visualizer-card">
+                        <div class="card-header">
+                            <span class="card-title"><i class="fa-solid fa-chart-pie"></i> Visual Dashboard</span>
+                            <div class="visualizer-tabs">
+                                <button class="v-tab active" data-tab="chart-view"><i class="fa-solid fa-chart-simple"></i> Chart</button>
+                                <button class="v-tab" data-tab="table-view"><i class="fa-solid fa-table"></i> Data Table</button>
+                            </div>
+                        </div>
+                        <div class="card-body visualizer-body">
+                            <!-- Chart Pane -->
+                            <div id="chart-view" class="tab-pane active">
+                                <div id="kpi-container" class="kpi-container" style="display: none;">
+                                    <div class="kpi-card">
+                                        <div id="kpi-value" class="kpi-value">0.00</div>
+                                        <div id="kpi-label" class="kpi-label">Metric Value</div>
+                                    </div>
+                                </div>
+                                <div id="chart-container" class="chart-container">
+                                    <canvas id="analytics-chart"></canvas>
+                                </div>
+                                <div id="no-chart-msg" class="no-chart-msg" style="display: none;">
+                                    <i class="fa-solid fa-eye-slash"></i>
+                                    <p>Dataset size or format is not optimized for automatic charting. Open the "Data Table" tab to view raw rows.</p>
+                                </div>
+                            </div>
+                            
+                            <!-- Table Pane -->
+                            <div id="table-view" class="tab-pane">
+                                <div class="table-responsive">
+                                    <table id="results-table" class="results-table">
+                                        <thead>
+                                            <!-- Columns dynamic -->
+                                        </thead>
+                                        <tbody>
+                                            <!-- Rows dynamic -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Executive Narrative Panel -->
+                <div class="workspace-right">
+                    <div class="card insights-card">
+                        <div class="card-header">
+                            <span class="card-title"><i class="fa-solid fa-file-invoice-dollar"></i> Executive Summary</span>
+                            <span class="badge badge-success">Grounded Insight</span>
+                        </div>
+                        <div id="insights-body" class="card-body markdown-content">
+                            <!-- Grounded insights dynamic -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- Script file -->
+    <script src="app.js"></script>
+</body>
+</html>
